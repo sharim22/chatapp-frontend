@@ -128,7 +128,7 @@ const AdminLayout = ({ children }) => {
         </IconButton>
       </Box>
 
-      <Grid item md={4} lg={3} sx={{ display: { xs: "none", md: "block" } }}>
+      <Grid item md={4} lg={3} sx={{ display: { xs: "none",  md: "block" } }}>
         <Sidebar />
       </Grid>
 
