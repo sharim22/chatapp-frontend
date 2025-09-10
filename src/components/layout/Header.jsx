@@ -26,6 +26,7 @@ import {
   LogoutOutlined,
   MenuOutlined,
   MessageOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 
 // Redux imports
@@ -171,6 +172,7 @@ const Header = () => {
 
   const navigateToGroup = () => navigate("/groups");
   const navigateToProfile = () => navigate("/profile");
+  const navigateToSettings = () => navigate("/settings");
 
   const logoutHandler = async () => {
     try {
@@ -184,13 +186,13 @@ const Header = () => {
     }
   };
 
-  // User dropdown menu items
+  // User dropdown menu items (for settings and logout)
   const userMenuItems = [
     {
-      key: "profile",
-      icon: <UserOutlined />,
-      label: "Profile",
-      onClick: navigateToProfile,
+      key: "settings",
+      icon: <SettingOutlined />,
+      label: "Settings",
+      onClick: navigateToSettings,
     },
     {
       type: "divider",
@@ -228,8 +230,6 @@ const Header = () => {
             </Title>
           </div>
         </div>
-
-
 
         {/* Right Section - Actions and User */}
         <div style={headerStyles.rightSection}>
@@ -276,23 +276,35 @@ const Header = () => {
 
           <Divider type="vertical" style={headerStyles.divider} />
 
-          {/* User Profile */}
+          {/* User Profile - Direct click to profile */}
+          <div 
+            style={headerStyles.userSection}
+            onClick={navigateToProfile}
+            title="Click to go to Profile"
+          >
+            <Avatar
+              size="small"
+              src={user?.avatar?.url}
+              icon={<UserOutlined />}
+              style={headerStyles.avatar}
+            />
+            <span className="user-name">
+              {user?.name}
+            </span>
+          </div>
+
+          {/* Settings and Logout Dropdown */}
           <Dropdown
             menu={{ items: userMenuItems }}
             placement="bottomRight"
             trigger={["click"]}
           >
-            <div style={headerStyles.userSection}>
-              <Avatar
-                size="small"
-                src={user?.avatar?.url}
-                icon={<UserOutlined />}
-                style={headerStyles.avatar}
-              />
-              <span className="user-name">
-                {user?.name}
-              </span>
-            </div>
+            <Button
+              type="text"
+              icon={<SettingOutlined />}
+              style={headerStyles.actionButton}
+              title="Settings & Logout"
+            />
           </Dropdown>
         </div>
       </AntHeader>

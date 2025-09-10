@@ -25,7 +25,7 @@ const StoryRealtimeManager = () => {
     dispatch(api.util.invalidateTags(["Story"]));
   }, [dispatch, user]);
 
-  const handleStoryViewed = useCallback((data) => {
+  const handleStoryViewed = ((data) => {
     console.log("👁️ Story viewed:", data);
     
     // Only show notification to the story owner

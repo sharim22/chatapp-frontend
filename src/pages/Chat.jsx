@@ -43,7 +43,7 @@ import {
   STOP_TYPING,
 } from "../constants/events";
 import { useChatDetailsQuery, useGetMessagesQuery } from "../redux/api/api";
-import { useErrors, useSocketEvents } from "../hooks/hook";
+import { useErrors, useSocketEvents, useMessageReadReceipts } from "../hooks/hook";
 import { useInfiniteScrollTop } from "6pp";
 import { useDispatch } from "react-redux";
 import { setIsFileMenu } from "../redux/reducers/misc";
@@ -74,6 +74,7 @@ const Chat = ({ chatId, user }) => {
 
   const [IamTyping, setIamTyping] = useState(false);
   const [userTyping, setUserTyping] = useState(false);
+  const [lastMessageSeen, setLastMessageSeen] = useState(false);
   const typingTimeout = useRef(null);
 
   const chatDetails = useChatDetailsQuery({ chatId, skip: !chatId });
@@ -202,9 +203,24 @@ const Chat = ({ chatId, user }) => {
 
   useSocketEvents(socket, eventHandler);
 
+  // Initialize message read receipt real-time updates
+  useMessageReadReceipts();
+
   useErrors(errors);
 
   const allMessages = [...oldMessages, ...messages];
+
+  // Check if last message is seen (for direct messages)
+  useEffect(() => {
+    if (!chat?.groupChat && allMessages.length > 0) {
+      const lastMessage = allMessages[allMessages.length - 1];
+      if (lastMessage && lastMessage.sender?._id === user?._id) {
+        // Check if the last message has been seen
+        const hasBeenSeen = lastMessage.seenBy && lastMessage.seenBy.length > 0;
+        setLastMessageSeen(hasBeenSeen);
+      }
+    }
+  }, [allMessages, chat?.groupChat, user?._id]);
 
   return chatDetails.isLoading ? (
     <div style={{ 
@@ -251,7 +267,11 @@ const Chat = ({ chatId, user }) => {
               {chat?.name || "Chat"}
             </Title>
             <Text type="secondary" style={{ fontSize: "12px" }}>
-              {chat?.groupChat ? `${chat?.members?.length || 0} members` : "Online"}
+              {chat?.groupChat ? `${chat?.members?.length || 0} members` : (
+                userTyping ? "typing..." : (
+                  lastMessageSeen ? "Seen" : "Online"
+                )
+              )}
             </Text>
           </div>
         </div>
@@ -274,7 +294,10 @@ const Chat = ({ chatId, user }) => {
           flex: 1,
           padding: "20px",
           overflow: "auto",
-          background: "linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)",
+          background: "#efeae2",
+          backgroundImage: "url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJ3aGF0c2FwcFBhdHRlcm4iIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj4KICAgICAgPHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiNlZmVhZTIiLz4KICAgICAgPGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iMiIgZmlsbD0icmdiYSgxODAsMTgwLDE4MCwwLjEpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjE1MCIgY3k9IjMwIiByPSIxLjUiIGZpbGw9InJnYmEoMTgwLDE4MCwxODAsMC4xKSIvPgogICAgICA8Y2lyY2xlIGN4PSIyMCIgY3k9IjEwMCIgcj0iMSIgZmlsbD0icmdiYSgxODAsMTgwLDE4MCwwLjA4KSIvPgogICAgICA8Y2lyY2xlIGN4PSIxODAiIGN5PSI4MCIgcj0iMi41IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDYpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjE1MCIgcj0iMS44IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDkpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjE3MCIgY3k9IjE3MCIgcj0iMSIgZmlsbD0icmdiYSgxODAsMTgwLDE4MCwwLjA3KSIvPgogICAgICA8Y2lyY2xlIGN4PSI0MCIgY3k9IjE4MCIgcj0iMS41IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDUpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjEzMCIgY3k9IjIwIiByPSIwLjgiIGZpbGw9InJnYmEoMTgwLDE4MCwxODAsMC4xKSIvPgogICAgICA8Y2lyY2xlIGN4PSIxOTAiIGN5PSIxMjAiIHI9IjEuMiIgZmlsbD0icmdiYSgxODAsMTgwLDE4MCwwLjA4KSIvPgogICAgICA8Y2lyY2xlIGN4PSI2MCIgY3k9IjE0MCIgcj0iMC42IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDcpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjE2MCIgY3k9IjEwMCIgcj0iMS40IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDYpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjgwIiBjeT0iNjAiIHI9IjEiIGZpbGw9InJnYmEoMTgwLDE4MCwxODAsMC4wOCkiLz4KICAgICAgPGNpcmNsZSBjeD0iMTQwIiBjeT0iMTgwIiByPSIwLjkiIGZpbGw9InJnYmEoMTgwLDE4MCwxODAsMC4wNSkiLz4KICAgICAgPGNpcmNsZSBjeD0iMTIwIiBjeT0iNDAiIHI9IjEuNiIgZmlsbD0icmdiYSgxODAsMTgwLDE4MCwwLjA5KSIvPgogICAgICA8Y2lyY2xlIGN4PSIyMCIgY3k9IjE2MCIgcj0iMS4zIiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDcpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjE4MCIgY3k9IjE0MCIgcj0iMC43IiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDYpIi8+CiAgICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjE4MCIgcj0iMS4xIiBmaWxsPSJyZ2JhKDE4MCwxODAsMTgwLDAuMDgpIi8+CiAgICA8L3BhdHRlcm4+CiAgPC9kZWZzPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjd2hhdHNhcHBQYXR0ZXJuKSIvPgo8L3N2Zz4=')",
+          backgroundRepeat: "repeat",
+          backgroundSize: "200px 200px",
           position: "relative"
         }}
         className="chat-messages-area"

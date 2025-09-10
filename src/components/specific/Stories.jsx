@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import { Avatar, Box, IconButton, Stack, Tooltip, Typography, Badge } from "@mui/material";
-import { Add as AddIcon, Visibility as VisibilityIcon, Analytics as AnalyticsIcon, Delete as DeleteIcon } from "@mui/icons-material";
-import { useGetStoryFeedQuery, useCreateStoryMutation, useGetMyStoriesQuery, useDeleteStoryMutation } from "../../redux/api/api";
+import { Avatar, Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Add as AddIcon, Analytics as AnalyticsIcon } from "@mui/icons-material";
+import { useGetStoryFeedQuery, useCreateStoryMutation, useGetMyStoriesQuery } from "../../redux/api/api";
 import { transformImage } from "../../lib/features";
 import StoryViewer from "./StoryViewer";
 import StoryInsights from "./StoryInsights";
@@ -18,7 +18,6 @@ const Stories = () => {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [insightsStory, setInsightsStory] = useState(null);
   const [insightsOpen, setInsightsOpen] = useState(false);
-  const [deleteStory] = useDeleteStoryMutation();
   const { user } = useSelector((state) => state.auth);
 
   // Initialize real-time story updates
@@ -60,23 +59,6 @@ const Stories = () => {
     setInsightsStory(null);
   };
 
-  const handleDeleteStory = async (storyId, e) => {
-    e.stopPropagation();
-    if (window.confirm("Are you sure you want to delete this story? This action cannot be undone.")) {
-      try {
-        await deleteStory(storyId);
-        
-        // Emit socket event for real-time updates
-        const socket = getSocket();
-        if (socket) {
-          socket.emit("story:delete", storyId);
-        }
-      } catch (error) {
-        console.error("Error deleting story:", error);
-      }
-    }
-  };
-
   return (
     <>
       <Stack direction={"row"} alignItems={"center"} spacing={2} sx={{ px: 2, py: 1, overflowX: "auto" }}>
@@ -93,57 +75,36 @@ const Stories = () => {
           const isMyStory = s.owner?._id === user?._id;
           
           return (
-            <Tooltip 
-              key={s._id} 
-              title={
-                <Box>
-                  <Typography variant="body2">{s.owner?.name || "Story"}</Typography>
-                  {isMyStory && s.seenBy && s.seenBy.length > 0 && (
-                    <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                      <VisibilityIcon sx={{ fontSize: 12 }} />
-                      {s.seenBy.length} seen
-                    </Typography>
-                  )}
-                  {isMyStory && (
-                    <>
+            <Box key={s._id} sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0.5 }}>
+              <Tooltip 
+                title={
+                  <Box>
+                    <Typography variant="body2">{s.owner?.name || "Story"}</Typography>
+                    {isMyStory && (
                       <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}>
                         <AnalyticsIcon sx={{ fontSize: 12 }} />
                         Click for insights
                       </Typography>
-                      <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}>
-                        <DeleteIcon sx={{ fontSize: 12 }} />
-                        Click to delete
-                      </Typography>
-                    </>
-                  )}
-                </Box>
-              }
-            >
-              <Box sx={{ cursor: "pointer", position: "relative" }} onClick={() => handleStoryClick(s)}>
-                <Badge
-                  badgeContent={isMyStory ? (s.seenBy?.length || 0) : undefined}
-                  color="primary"
-                  max={99}
-                  sx={{
-                    "& .MuiBadge-badge": {
-                      fontSize: "0.6rem",
-                      height: "16px",
-                      minWidth: "16px",
-                    },
-                  }}
-                >
+                    )}
+                  </Box>
+                }
+              >
+                <Box sx={{ cursor: "pointer", position: "relative" }} onClick={() => handleStoryClick(s)}>
                   <Avatar 
                     src={transformImage(s.owner?.avatar?.url)} 
                     sx={{ 
                       width: 56, 
                       height: 56, 
                       border: "2px solid #1976d2",
-                      opacity: isMyStory && s.seenBy?.length > 0 ? 0.7 : 1,
+                      transition: "all 0.3s ease",
+                      "&:hover": {
+                        opacity: 0.8,
+                      }
                     }} 
                   />
-                </Badge>
-                {isMyStory && (
-                  <>
+                  
+                  {/* Only show insights button for own stories */}
+                  {isMyStory && (
                     <IconButton
                       size="small"
                       onClick={(e) => {
@@ -165,28 +126,44 @@ const Stories = () => {
                     >
                       <AnalyticsIcon sx={{ fontSize: 12 }} />
                     </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={(e) => handleDeleteStory(s._id, e)}
-                      sx={{
-                        position: "absolute",
-                        top: -5,
-                        left: -5,
-                        backgroundColor: "error.main",
-                        color: "white",
-                        width: 20,
-                        height: 20,
-                        "&:hover": {
-                          backgroundColor: "error.dark",
-                        },
-                      }}
-                    >
-                      <DeleteIcon sx={{ fontSize: 12 }} />
-                    </IconButton>
-                  </>
+                  )}
+                </Box>
+              </Tooltip>
+              
+              {/* User name display below avatar */}
+              <Typography 
+                variant="caption" 
+                sx={{ 
+                  fontSize: "0.7rem",
+                  fontWeight: 500,
+                  color: "#333",
+                  textAlign: "center",
+                  maxWidth: 60,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  lineHeight: 1.2,
+                  position: "relative",
+                }}
+              >
+                {s.owner?.name || "Unknown"}
+                {isMyStory && (
+                  <Box
+                    component="span"
+                    sx={{
+                      position: "absolute",
+                      top: -2,
+                      right: -8,
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      backgroundColor: "#1976d2",
+                      border: "1px solid white",
+                    }}
+                  />
                 )}
-              </Box>
-            </Tooltip>
+              </Typography>
+            </Box>
           );
         })}
       </Stack>

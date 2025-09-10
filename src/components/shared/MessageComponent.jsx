@@ -9,7 +9,7 @@ import { motion } from "framer-motion";
 import { useMarkMessageAsSeenMutation, useGetMessageSeenInfoQuery } from "../../redux/api/api";
 import { useSelector } from "react-redux";
 import { transformImage } from "../../lib/features";
-import { EyeOutlined, UserOutlined } from "@ant-design/icons";
+import { EyeOutlined, UserOutlined, CheckOutlined, CheckCircleOutlined } from "@ant-design/icons";
 
 const { Text } = Typography;
 
@@ -30,17 +30,31 @@ const MessageComponent = ({ message, user, isGroupChat = false }) => {
     }
   }, [_id, sameSender, markMessageAsSeen]);
 
-  // Get seen information for group chats
+  // Get seen information for all messages
   const { data: seenInfo } = useGetMessageSeenInfoQuery(_id, {
-    skip: !isGroupChat || !_id,
+    skip: !_id,
   });
 
   const seenBy = seenInfo?.message?.seenBy || [];
   const seenCount = seenInfo?.seenCount || 0;
 
+  // Check if message has been seen by at least one person
+  const hasBeenSeen = seenCount > 0;
+
   const handleMessageClick = () => {
-    if (isGroupChat && seenCount > 0) {
+    if (hasBeenSeen) {
       setShowSeenInfo(!showSeenInfo);
+    }
+  };
+
+  // Get read receipt icon based on seen status
+  const getReadReceiptIcon = () => {
+    if (!sameSender) return null; // Only show for sent messages
+    
+    if (hasBeenSeen) {
+      return <CheckCircleOutlined style={{ fontSize: "14px", color: "#52c41a" }} />;
+    } else {
+      return <CheckOutlined style={{ fontSize: "12px", color: "#8c8c8c" }} />;
     }
   };
 
@@ -57,7 +71,7 @@ const MessageComponent = ({ message, user, isGroupChat = false }) => {
         width: "fit-content",
         maxWidth: "70%",
         boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
-        cursor: isGroupChat && seenCount > 0 ? "pointer" : "default",
+        cursor: hasBeenSeen ? "pointer" : "default",
         position: "relative",
       }}
       onClick={handleMessageClick}
@@ -92,6 +106,73 @@ const MessageComponent = ({ message, user, isGroupChat = false }) => {
           const url = attachment.url;
           const file = fileFormat(url);
 
+          // Check if this is a story attachment
+          if (attachment.fromStory) {
+            return (
+              <Box key={index} style={{ marginTop: "8px" }}>
+                <div style={{
+                  border: "2px solid #dcf8c6",
+                  borderRadius: "12px",
+                  padding: "8px",
+                  background: "rgba(220, 248, 198, 0.1)",
+                  position: "relative"
+                }}>
+                  <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    marginBottom: "8px"
+                  }}>
+                    <span style={{ fontSize: "16px" }}>📸</span>
+                    <Text style={{ 
+                      fontSize: "12px", 
+                      color: "#075e54",
+                      fontWeight: "500"
+                    }}>
+                      Story from {attachment.storyOwner}
+                    </Text>
+                  </div>
+                  
+                  {attachment.type === "video" ? (
+                    <video
+                      src={url}
+                      controls
+                      style={{
+                        width: "100%",
+                        maxWidth: "200px",
+                        borderRadius: "8px",
+                        objectFit: "cover"
+                      }}
+                    />
+                  ) : (
+                    <img
+                      src={url}
+                      alt="Story"
+                      style={{
+                        width: "100%",
+                        maxWidth: "200px",
+                        borderRadius: "8px",
+                        objectFit: "cover"
+                      }}
+                    />
+                  )}
+                  
+                  {attachment.caption && (
+                    <Text style={{ 
+                      fontSize: "12px", 
+                      color: "#666",
+                      marginTop: "4px",
+                      fontStyle: "italic"
+                    }}>
+                      "{attachment.caption}"
+                    </Text>
+                  )}
+                </div>
+              </Box>
+            );
+          }
+
+          // Regular attachment
           return (
             <Box key={index} style={{ marginTop: "8px" }}>
               <a
@@ -126,15 +207,23 @@ const MessageComponent = ({ message, user, isGroupChat = false }) => {
           {timeAgo}
         </Text>
 
-        {/* Seen indicator for group chats */}
-        {isGroupChat && seenCount > 0 && (
-          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-            <EyeOutlined style={{ fontSize: "12px", color: "#52c41a" }} />
-            <Text style={{ fontSize: "11px", color: "#52c41a" }}>
-              {seenCount} seen
-            </Text>
-          </div>
-        )}
+        {/* Read receipt indicators */}
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+          {/* Single check for sent, double check for delivered, blue check for read */}
+          {getReadReceiptIcon()}
+          
+          {/* Seen count for group chats */}
+          {isGroupChat && seenCount > 0 && (
+            <Tooltip title={`Seen by ${seenCount} people`}>
+              <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
+                <EyeOutlined style={{ fontSize: "10px", color: "#52c41a" }} />
+                <Text style={{ fontSize: "10px", color: "#52c41a" }}>
+                  {seenCount}
+                </Text>
+              </div>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       {/* Seen information popup */}
@@ -154,7 +243,7 @@ const MessageComponent = ({ message, user, isGroupChat = false }) => {
           border: "1px solid #f0f0f0"
         }}>
           <Text strong style={{ fontSize: "12px", marginBottom: "8px", display: "block" }}>
-            Seen by:
+            {isGroupChat ? "Seen by:" : "Read by:"}
           </Text>
           <Space direction="vertical" size="small" style={{ width: "100%" }}>
             {seenBy.map((seen, index) => (

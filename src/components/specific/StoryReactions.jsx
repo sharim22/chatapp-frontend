@@ -2,26 +2,24 @@ import React, { useState } from "react";
 import {
   Box,
   IconButton,
-  TextField,
   Stack,
   Typography,
-  Avatar,
   Chip,
   Button,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
+  TextField,
 } from "@mui/material";
 import {
   Favorite,
   ThumbUp,
   EmojiEmotions,
-  Send,
   Comment,
+  Send,
 } from "@mui/icons-material";
 import { useAddStoryReactionMutation, useAddStoryCommentMutation, useGetStoryReactionsQuery } from "../../redux/api/api";
-import { transformImage } from "../../lib/features";
 import { useSelector } from "react-redux";
 
 const StoryReactions = ({ story, onClose }) => {
@@ -160,10 +158,6 @@ const StoryReactions = ({ story, onClose }) => {
             <Stack spacing={1}>
               {comments.slice(-3).map((comment, index) => (
                 <Box key={index} sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-                  <Avatar
-                    src={transformImage(comment.user?.avatar?.url)}
-                    sx={{ width: 24, height: 24 }}
-                  />
                   <Box>
                     <Typography variant="caption" sx={{ color: "white", fontWeight: "bold" }}>
                       {comment.user?.name}

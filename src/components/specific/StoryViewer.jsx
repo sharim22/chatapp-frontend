@@ -9,9 +9,14 @@ import {
   Stack,
   Chip,
   Tooltip,
+  Button,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  ListItemText,
 } from "@mui/material";
-import { Close as CloseIcon, Visibility as VisibilityIcon, Delete as DeleteIcon } from "@mui/icons-material";
-import { useMarkStoryAsSeenMutation, useGetStorySeenInfoQuery, useDeleteStoryMutation } from "../../redux/api/api";
+import { Close as CloseIcon, Visibility as VisibilityIcon, Send as SendIcon } from "@mui/icons-material";
+import { useMarkStoryAsSeenMutation, useGetStorySeenInfoQuery, useMyChatsQuery } from "../../redux/api/api";
 import { transformImage } from "../../lib/features";
 import { useSelector } from "react-redux";
 import { getSocket } from "../../socket";
@@ -19,12 +24,15 @@ import StoryReactions from "./StoryReactions";
 
 const StoryViewer = ({ story, open, onClose }) => {
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
+  const [sendMenuAnchor, setSendMenuAnchor] = useState(null);
   const [markStoryAsSeen] = useMarkStoryAsSeenMutation();
-  const [deleteStory] = useDeleteStoryMutation();
   const { user } = useSelector((state) => state.auth);
   const socket = getSocket();
   const { data: seenInfo } = useGetStorySeenInfoQuery(story?._id, {
     skip: !story?._id || !open,
+  });
+  const { data: chatsData } = useMyChatsQuery("", {
+    skip: !open,
   });
 
   useEffect(() => {
@@ -65,15 +73,35 @@ const StoryViewer = ({ story, open, onClose }) => {
     if (e.key === "Escape") onClose();
   };
 
-  const handleDelete = async () => {
-    if (window.confirm("Are you sure you want to delete this story? This action cannot be undone.")) {
-      try {
-        await deleteStory(story._id);
-        onClose();
-      } catch (error) {
-        console.error("Error deleting story:", error);
-      }
+  const handleSendToChat = (chatId) => {
+    const currentMedia = story.media[currentMediaIndex];
+    const storyData = {
+      type: currentMedia.type,
+      url: currentMedia.url,
+      caption: story.caption || "",
+      fromStory: true,
+      storyId: story._id,
+      storyOwner: story.owner?.name
+    };
+    
+    // Emit socket event to send story to chat
+    if (socket) {
+      socket.emit("message:send", {
+        chatId,
+        content: `📸 Story from ${story.owner?.name}`,
+        attachments: [storyData]
+      });
     }
+    
+    setSendMenuAnchor(null);
+  };
+
+  const handleSendMenuOpen = (event) => {
+    setSendMenuAnchor(event.currentTarget);
+  };
+
+  const handleSendMenuClose = () => {
+    setSendMenuAnchor(null);
   };
 
   return (
@@ -101,24 +129,56 @@ const StoryViewer = ({ story, open, onClose }) => {
             right: 0,
             zIndex: 10,
             p: 2,
-            background: "linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)",
+            background: "linear-gradient(to bottom, rgba(0,0,0,0.8), transparent)",
           }}
         >
           <Stack direction="row" alignItems="center" justifyContent="space-between">
             <Stack direction="row" alignItems="center" spacing={1}>
               <Avatar
                 src={transformImage(story.owner?.avatar?.url)}
-                sx={{ width: 32, height: 32 }}
+                sx={{ width: 40, height: 40, border: "2px solid rgba(255,255,255,0.3)" }}
               />
-              <Typography variant="subtitle2">{story.owner?.name}</Typography>
+              <Box>
+                <Typography 
+                  variant="h6" 
+                  sx={{ 
+                    fontWeight: 600, 
+                    fontSize: "1rem",
+                    textShadow: "0 1px 2px rgba(0,0,0,0.5)"
+                  }}
+                >
+                  {story.owner?.name || "Unknown User"}
+                </Typography>
+                <Typography 
+                  variant="caption" 
+                  sx={{ 
+                    color: "rgba(255,255,255,0.7)",
+                    fontSize: "0.7rem",
+                    display: "block"
+                  }}
+                >
+                  {new Date(story.createdAt).toLocaleTimeString([], { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </Typography>
+              </Box>
             </Stack>
             <Stack direction="row" spacing={1}>
-              {/* Show delete button only for story owner */}
-              {story.owner?._id === user?._id && (
-                <IconButton onClick={handleDelete} sx={{ color: "white" }}>
-                  <DeleteIcon />
-                </IconButton>
-              )}
+              {/* Send to Chat Button - Available for everyone */}
+              <IconButton 
+                onClick={handleSendMenuOpen} 
+                sx={{ 
+                  color: "white",
+                  backgroundColor: "rgba(255,255,255,0.1)",
+                  "&:hover": {
+                    backgroundColor: "rgba(255,255,255,0.2)",
+                  },
+                }}
+              >
+                <SendIcon />
+              </IconButton>
+              
               <IconButton onClick={onClose} sx={{ color: "white" }}>
                 <CloseIcon />
               </IconButton>
@@ -260,9 +320,53 @@ const StoryViewer = ({ story, open, onClose }) => {
           </Box>
         )}
 
-        {/* Story Reactions and Comments - Show to everyone */}
+        {/* Story Reactions - Show to everyone */}
         <StoryReactions story={story} onClose={onClose} />
       </DialogContent>
+
+      {/* Send to Chat Menu */}
+      <Menu
+        anchorEl={sendMenuAnchor}
+        open={Boolean(sendMenuAnchor)}
+        onClose={handleSendMenuClose}
+        PaperProps={{
+          sx: {
+            maxHeight: 300,
+            width: 250,
+          },
+        }}
+      >
+        <MenuItem disabled>
+          <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
+            Send to Chat
+          </Typography>
+        </MenuItem>
+        {chatsData?.chats?.map((chat) => (
+          <MenuItem 
+            key={chat._id} 
+            onClick={() => handleSendToChat(chat._id)}
+            sx={{ py: 1 }}
+          >
+            <ListItemIcon>
+              <Avatar
+                src={transformImage(chat.avatar?.url)}
+                sx={{ width: 32, height: 32 }}
+              />
+            </ListItemIcon>
+            <ListItemText
+              primary={chat.name}
+              secondary={chat.groupChat ? `${chat.members?.length || 0} members` : "Direct chat"}
+            />
+          </MenuItem>
+        ))}
+        {(!chatsData?.chats || chatsData.chats.length === 0) && (
+          <MenuItem disabled>
+            <Typography variant="body2" color="text.secondary">
+              No chats available
+            </Typography>
+          </MenuItem>
+        )}
+      </Menu>
     </Dialog>
   );
 };

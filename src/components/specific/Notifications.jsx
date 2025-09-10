@@ -7,6 +7,8 @@ import {
   Skeleton,
   Stack,
   Typography,
+  Chip,
+  Box,
 } from "@mui/material";
 import React, { memo } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -16,6 +18,7 @@ import {
   useGetNotificationsQuery,
 } from "../../redux/api/api";
 import { setIsNotification } from "../../redux/reducers/misc";
+import { transformImage } from "../../lib/features";
 
 const Notifications = () => {
   const { isNotification } = useSelector((state) => state.misc);
@@ -45,12 +48,11 @@ const Notifications = () => {
         ) : (
           <>
             {data?.allRequests.length > 0 ? (
-              data?.allRequests?.map(({ sender, _id }) => (
+              data?.allRequests?.map((notification) => (
                 <NotificationItem
-                  sender={sender}
-                  _id={_id}
+                  notification={notification}
                   handler={friendRequestHandler}
-                  key={_id}
+                  key={notification._id}
                 />
               ))
             ) : (
@@ -63,8 +65,54 @@ const Notifications = () => {
   );
 };
 
-const NotificationItem = memo(({ sender, _id, handler }) => {
-  const { name, avatar } = sender;
+const NotificationItem = memo(({ notification, handler }) => {
+  const { type, sender, message, emoji, comment } = notification;
+  
+  if (type === "friend_request") {
+    return (
+      <ListItem>
+        <Stack
+          direction={"row"}
+          alignItems={"center"}
+          spacing={"1rem"}
+          width={"100%"}
+        >
+          <Avatar src={transformImage(sender.avatar)} />
+
+          <Typography
+            variant="body1"
+            sx={{
+              flexGlow: 1,
+              display: "-webkit-box",
+              WebkitLineClamp: 1,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              width: "100%",
+            }}
+          >
+            {message}
+          </Typography>
+
+          <Stack
+            direction={{
+              xs: "column",
+              sm: "row",
+            }}
+          >
+            <Button onClick={() => handler({ _id: notification._id, accept: true })}>
+              Accept
+            </Button>
+            <Button color="error" onClick={() => handler({ _id: notification._id, accept: false })}>
+              Reject
+            </Button>
+          </Stack>
+        </Stack>
+      </ListItem>
+    );
+  }
+
+  // Story notification
   return (
     <ListItem>
       <Stack
@@ -73,34 +121,45 @@ const NotificationItem = memo(({ sender, _id, handler }) => {
         spacing={"1rem"}
         width={"100%"}
       >
-        <Avatar />
+        <Avatar src={transformImage(sender.avatar)} />
 
-        <Typography
-          variant="body1"
-          sx={{
-            flexGlow: 1,
-            display: "-webkit-box",
-            WebkitLineClamp: 1,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            width: "100%",
-          }}
-        >
-          {`${name} sent you a friend request.`}
-        </Typography>
-
-        <Stack
-          direction={{
-            xs: "column",
-            sm: "row",
-          }}
-        >
-          <Button onClick={() => handler({ _id, accept: true })}>Accept</Button>
-          <Button color="error" onClick={() => handler({ _id, accept: false })}>
-            Reject
-          </Button>
-        </Stack>
+        <Box sx={{ flex: 1 }}>
+          <Typography
+            variant="body1"
+            sx={{
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              width: "100%",
+            }}
+          >
+            {message}
+          </Typography>
+          
+          {emoji && (
+            <Chip
+              label={emoji}
+              size="small"
+              sx={{ mt: 0.5, fontSize: "1rem" }}
+            />
+          )}
+          
+          {comment && (
+            <Typography
+              variant="caption"
+              sx={{
+                display: "block",
+                color: "text.secondary",
+                mt: 0.5,
+                fontStyle: "italic",
+              }}
+            >
+              "{comment}"
+            </Typography>
+          )}
+        </Box>
       </Stack>
     </ListItem>
   );

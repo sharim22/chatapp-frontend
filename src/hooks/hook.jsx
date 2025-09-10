@@ -1,22 +1,41 @@
-import { useEffect, useState } from "react";
+import { useEffect, useCallback, useState } from "react";
+import { useDispatch } from "react-redux";
+import { getSocket } from "../socket";
+import { NEW_MESSAGE, NEW_MESSAGE_ALERT, START_TYPING, STOP_TYPING, ONLINE_USERS, CHAT_JOINED, CHAT_LEAVED } from "../constants/events";
+import api from "../redux/api/api";
 import toast from "react-hot-toast";
 
-const useErrors = (errors = []) => {
+export const useSocketEvents = (socket, eventHandler) => {
   useEffect(() => {
-    errors.forEach(({ isError, error, fallback }) => {
+    if (!socket) return;
+
+    Object.entries(eventHandler).forEach(([event, handler]) => {
+      socket.on(event, handler);
+    });
+
+    return () => {
+      Object.entries(eventHandler).forEach(([event, handler]) => {
+        socket.off(event, handler);
+      });
+    };
+  }, [socket, eventHandler]);
+};
+
+export const useErrors = (errors) => {
+  useEffect(() => {
+    errors.forEach(({ isError, error }) => {
       if (isError) {
-        if (fallback) fallback();
-        else toast.error(error?.data?.message || "Something went wrong");
+        toast.error(error?.data?.message || "Something went wrong!");
       }
     });
   }, [errors]);
 };
 
-const useAsyncMutation = (mutatationHook) => {
+export const useAsyncMutation = (mutationHook) => {
   const [isLoading, setIsLoading] = useState(false);
   const [data, setData] = useState(null);
 
-  const [mutate] = mutatationHook();
+  const [mutate] = mutationHook();
 
   const executeMutation = async (toastMessage, ...args) => {
     setIsLoading(true);
@@ -46,18 +65,26 @@ const useAsyncMutation = (mutatationHook) => {
   return [executeMutation, isLoading, data];
 };
 
-const useSocketEvents = (socket, handlers) => {
+// Hook for message read receipt real-time updates
+export const useMessageReadReceipts = () => {
+  const dispatch = useDispatch();
+  const socket = getSocket();
+
+  const handleMessageSeen = useCallback((data) => {
+    console.log("📖 Message seen:", data);
+    
+    // Invalidate message queries to update read receipts
+    dispatch(api.util.invalidateTags(["Message"]));
+  }, [dispatch]);
+
   useEffect(() => {
-    Object.entries(handlers).forEach(([event, handler]) => {
-      socket.on(event, handler);
-    });
+    if (!socket) return;
+
+    // Listen for message seen events
+    socket.on("message:seen", handleMessageSeen);
 
     return () => {
-      Object.entries(handlers).forEach(([event, handler]) => {
-        socket.off(event, handler);
-      });
+      socket.off("message:seen", handleMessageSeen);
     };
-  }, [socket, handlers]);
+  }, [socket, handleMessageSeen]);
 };
-
-export { useErrors, useAsyncMutation, useSocketEvents };
